@@ -2,6 +2,13 @@
 
 Track 3A / 3B · Voice model & agent
 
+> **Bài nộp của Phạm Nguyễn Tất Đạt (2A202603401, L3A).** Domain: tổng đài giọng nói **Vi Vu** của
+> sàn du lịch Vi Vu AI — trả lời về khách sạn đối tác, combo phòng + xe đưa đón sân bay, giờ nhận
+> phòng, hủy, đổi lịch và hoàn tiền (Phú Quốc, Đà Nẵng). Knowledge base 20 mục, eval 25 câu
+> (5 ngoài phạm vi), retrieval 100%. Bài nâng cao C: `voice-agent latency` đo latency từng lượt.
+> Xem [`ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/EVALUATION.md`](docs/EVALUATION.md),
+> [`report/README.md`](report/README.md).
+
 | | |
 | --- | --- |
 | Hình thức | **Cá nhân** hoặc **nhóm 2–3 người** |
