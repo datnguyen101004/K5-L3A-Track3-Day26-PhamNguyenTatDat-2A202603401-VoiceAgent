@@ -89,8 +89,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     async def on_user_turn_stopped(aggregator, strategy, message):
         transcript.write("user", message.content)
 
+    greeting_pending = [bool(cfg.greeting)]
+
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
+        # Câu chào đã được ghi (greeting=True) lúc client ready; aggregator báo lại lần nữa khi
+        # TTS đọc xong, bỏ qua bản lặp đó để không đếm thành một lượt trả lời.
+        if greeting_pending[0] and (message.content or "").strip() == cfg.greeting.strip():
+            greeting_pending[0] = False
+            return
         transcript.write("assistant", message.content, interrupted=message.interrupted)
 
     @worker.rtvi.event_handler("on_client_ready")
