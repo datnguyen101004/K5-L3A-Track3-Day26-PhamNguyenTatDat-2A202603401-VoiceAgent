@@ -75,3 +75,34 @@ def test_cli_talk_list_report_and_unknown_preset(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     assert cli.main(["talk", "--report"]) == 0
     assert "baseline" in capsys.readouterr().out
+
+
+def test_wait_for_disconnect_returns_on_log_mark(tmp_path, monkeypatch):
+    log = tmp_path / "bot.log"
+    log.write_text("INFO Client connected\n", encoding="utf-8")
+    calls = {"n": 0}
+
+    class FakeProc:
+        def poll(self):
+            return None
+
+    def fake_sleep(_):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            log.write_text("INFO Client disconnected — transcript: x\n", encoding="utf-8")
+        assert calls["n"] < 10
+
+    monkeypatch.setattr(cli.time, "sleep", fake_sleep)
+    cli._wait_for_disconnect(log, FakeProc())
+    assert calls["n"] >= 2
+
+
+def test_wait_for_disconnect_returns_when_bot_exits(tmp_path):
+    log = tmp_path / "bot.log"
+    log.write_text("", encoding="utf-8")
+
+    class DeadProc:
+        def poll(self):
+            return 1
+
+    cli._wait_for_disconnect(log, DeadProc())

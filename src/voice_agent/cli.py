@@ -176,6 +176,19 @@ def _wait_for_server(url: str, proc: subprocess.Popen, timeout: float = 90) -> b
     return False
 
 
+DISCONNECT_MARK = "Client disconnected"
+
+
+def _wait_for_disconnect(bot_log, proc: subprocess.Popen, poll: float = 1.0) -> None:
+    """Chờ đến khi bot ghi log 'Client disconnected' (bot.py) hoặc tiến trình bot kết thúc."""
+    while proc.poll() is None:
+        text = bot_log.read_text(encoding="utf-8", errors="replace")
+        if DISCONNECT_MARK in text:
+            time.sleep(1)  # cho transcript ghi nốt lượt cuối
+            return
+        time.sleep(poll)
+
+
 def cmd_talk(args: argparse.Namespace) -> int:
     """Khởi động bot theo preset, mở trình duyệt, Enter để kết thúc, in hội thoại + latency."""
     if args.report:
@@ -224,9 +237,14 @@ def cmd_talk(args: argparse.Namespace) -> int:
                 webbrowser.open(url)
             print("  Kịch bản câu nói: docs/kich-ban-noi.md")
             print("  Bấm Connect, cho phép micro rồi nói chuyện (nên đeo tai nghe).")
-            print("  Nói xong: bấm Disconnect trên trang, rồi Enter ở đây (hoặc Ctrl+C).")
-            with contextlib.suppress(KeyboardInterrupt, EOFError):
-                input()
+            if args.auto_stop:
+                print("  Nói xong: bấm Disconnect trên trang, bot tự dừng.", flush=True)
+                with contextlib.suppress(KeyboardInterrupt):
+                    _wait_for_disconnect(bot_log, proc)
+            else:
+                print("  Nói xong: bấm Disconnect trên trang, rồi Enter ở đây (hoặc Ctrl+C).")
+                with contextlib.suppress(KeyboardInterrupt, EOFError):
+                    input()
         finally:
             proc.terminate()
             try:
@@ -344,6 +362,9 @@ def build_parser() -> argparse.ArgumentParser:
     talk.add_argument("--report", action="store_true", help="Tổng hợp các phiên đã lưu theo preset")
     talk.add_argument("--port", type=int, default=7860)
     talk.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    talk.add_argument(
+        "--auto-stop", action="store_true", help="Tự dừng khi bấm Disconnect (không cần Enter)"
+    )
     talk.set_defaults(func=cmd_talk)
 
     lat = sub.add_parser("latency", help="Latency trung bình / p90 từ transcript JSONL")

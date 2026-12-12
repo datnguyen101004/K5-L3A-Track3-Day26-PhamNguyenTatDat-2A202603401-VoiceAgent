@@ -4,8 +4,8 @@
 #   .\scripts\talk.ps1 -Preset vad06   # một phiên với một preset tuning
 #   .\scripts\talk.ps1 -Tuning         # lần lượt mọi preset tuning, cuối cùng in bảng tổng hợp
 #
-# Mỗi phiên: bot tự khởi động, trình duyệt tự mở; bấm Connect và nói; xong bấm Disconnect rồi
-# Enter trong terminal. Hội thoại + latency được in ra và lưu vào logs/ (không commit).
+# Mỗi phiên: bot tự khởi động, trình duyệt tự mở; bấm Connect và nói; xong bấm Disconnect là bot
+# tự dừng. Hội thoại + latency được in ra và lưu vào logs/ (không commit).
 param(
     [string]$Preset = "env",
     [switch]$Tuning,
@@ -23,7 +23,7 @@ if (-not (Test-Path $agent)) {
 Push-Location $root
 try {
     if (-not $Tuning) {
-        & $agent talk --preset $Preset --port $Port
+        & $agent talk --preset $Preset --port $Port --auto-stop
         exit $LASTEXITCODE
     }
     $presets = @("baseline", "vad06", "tokens150", "nothink", "qwen36")
@@ -33,7 +33,7 @@ try {
         $answer = Read-Host "Bắt đầu preset '$p'? [Enter = bắt đầu, s = bỏ qua, q = dừng]"
         if ($answer -eq "q") { break }
         if ($answer -eq "s") { continue }
-        & $agent talk --preset $p --port $Port
+        & $agent talk --preset $p --port $Port --auto-stop
     }
     Write-Host ""
     Write-Host "Tổng hợp theo preset (điền vào ARCHITECTURE.md mục 4):"
