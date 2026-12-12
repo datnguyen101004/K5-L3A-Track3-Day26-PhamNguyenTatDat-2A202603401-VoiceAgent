@@ -68,7 +68,10 @@ combo, rút lại yêu cầu), đổi lịch và phí đổi, thanh toán bằng
 
 Đo latency = từ lúc ngừng nói đến lúc nghe tiếng đầu tiên của bot. Số đo lấy tự động bằng
 `LatencyObserver` (mục 7) rồi tổng hợp bằng `voice-agent latency logs/transcript-<session>.jsonl`;
-đối chiếu thêm dòng `TTFB` trong log terminal. Mỗi cấu hình hỏi cùng 5 câu:
+đối chiếu thêm dòng `TTFB` trong `logs/bot-<preset>-*.log`. Chạy bằng `.\scripts\talk.ps1 -Tuning`: mỗi preset
+(`voice-agent talk --list`, định nghĩa trong `src/voice_agent/session.py`) ghi đủ các biến đang thí nghiệm nên
+không phụ thuộc `.env`; `voice-agent talk --report` gộp latency và số lần ngắt lời theo preset. Số lần bot
+cắt lời người dùng không đo tự động được, phải tự đếm khi nói. Mỗi cấu hình hỏi cùng 5 câu:
 (1) "hủy phòng có mất phí không", (2) "xe ra sân bay đón mình lúc nào",
 (3) "chỉ hủy xe thôi giữ lại phòng thì hoàn bao nhiêu", (4) "đặt combo được giảm bao nhiêu",
 (5) "giá vàng hôm nay bao nhiêu".

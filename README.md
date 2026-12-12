@@ -129,6 +129,14 @@ Mở <http://localhost:7860/client>, bấm **Connect**, cho phép micro và nói
 Transcript mỗi phiên được ghi tại `logs/transcript-<session>.jsonl`. Log terminal in
 `TTFB` của STT/LLM/TTS — dùng để điền bảng latency.
 
+Nói chuyện liền mạch (tự khởi động bot, mở trình duyệt, Enter để kết thúc, in hội thoại + latency):
+
+```powershell
+.\scripts\talk.ps1                 # cấu hình trong .env (đánh giá 25 câu, quay video)
+.\scripts\talk.ps1 -Tuning         # lần lượt các preset tuning, cuối cùng in bảng tổng hợp
+voice-agent talk --list            # xem preset; voice-agent talk --report: tổng hợp theo preset
+```
+
 Lệnh offline hữu ích (không cần mic, không gọi API):
 
 ```bash
