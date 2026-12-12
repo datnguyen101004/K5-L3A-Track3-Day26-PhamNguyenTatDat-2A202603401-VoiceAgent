@@ -78,7 +78,7 @@ cắt lời người dùng không đo tự động được, phải tự đếm 
 
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`qwen3.8-flash` thinking mặc định + Deepgram `nova-2` + Cartesia, `VAD_STOP_SECS=0.2`, `LLM_MAX_TOKENS=300`) | TODO | TODO | TODO / 5 | TODO |
+| 0 | Baseline (`qwen3.8-flash` thinking mặc định + Deepgram `nova-2` + Cartesia, `VAD_STOP_SECS=0.2`, `LLM_MAX_TOKENS=300`) | 5.94 (p50 5.64, p90 8.26; 6 lượt) | 0 | 5 / 5 | Phiên 12/12/2026, `logs/transcript-350166cb.jsonl`. Mỗi lượt gọi LLM 2 lần (chọn tool rồi trả lời), mỗi lần TTFB 0.5–1.1s; STT TTFB ~0.45s, TTS TTFB ~0.18s. Câu "chỉ hủy xe … giữ lại phòng" bị VAD tách thành 2 lượt (ngập ngừng > 0.2s) nhưng bot chưa nói chen. STT `nova-2` nghe sai nhiều từ ("hủy phần", "xì", "phèn") nhưng LLM vẫn đoán đúng ý; câu 2 bot hỏi lại để làm rõ |
 | 1 | `VAD_STOP_SECS=0.6` | TODO | TODO | TODO / 5 | TODO |
 | 2 | `LLM_MAX_TOKENS=150` | TODO | TODO | TODO / 5 | TODO |
 | 3 | `LLM_ENABLE_THINKING=false` | TODO | TODO | TODO / 5 | TODO |
@@ -91,7 +91,7 @@ Kết luận cấu hình chốt và trade-off: TODO (điền sau khi đo; ghi c�
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Tool trả `found=false` → "Xin lỗi, mình chưa có thông tin này trong tài liệu. Bạn muốn hỏi điều gì khác không?" | Retrieval: 5/5 câu ngoài phạm vi `found=false` (`voice-agent eval`). Bằng text với `qwen3.8-flash`: 2/2 câu (giá vàng, vé máy bay) trả đúng câu từ chối. Bằng giọng nói: TODO |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 của system prompt), không đoán | TODO |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 của system prompt), không đoán | Có (giọng nói, phiên baseline): STT nghe "Xì ra sân bay đón mình lúc nào", bot hỏi lại "Ý bạn là xe đưa đón ra sân bay sẽ đón bạn lúc mấy giờ, đúng không ạ?" rồi trả lời đúng sau khi xác nhận |
 | Người dùng ngắt lời | `ALLOW_INTERRUPTIONS=true`: bot dừng phát ngay, nghe câu mới; transcript ghi lượt bot với `interrupted=true` | TODO |
 | Provider lỗi 401/429/timeout | `voice-agent check --online` gọi thử từng key cần dùng (`LLM_API_KEY` gọi `/models` của DashScope) để phát hiện key sai/hết quota trước khi chạy; lỗi giữa phiên được Pipecat ghi ra log terminal, người dùng cần kết nối lại | TODO |
 | Người dùng im lặng lâu | Chưa xử lý (bài nâng cao D chưa làm): bot chờ, không tự nói; người dùng tự Disconnect | Không áp dụng |
@@ -102,7 +102,7 @@ Kết luận cấu hình chốt và trade-off: TODO (điền sau khi đo; ghi c�
 - Model: STT Deepgram `nova-2`, LLM Qwen `qwen3.8-flash` (Alibaba Model Studio, endpoint tương thích OpenAI), TTS Cartesia `sonic-3.6` (voice id ghi trong `.env`, không commit). Key: `LLM_API_KEY`, `DEEPGRAM_API_KEY`, `CARTESIA_API_KEY`; không cần `OPENAI_API_KEY`.
 - Lệnh: `voice-agent check --online` → `voice-agent run` → mở `http://localhost:7860/client` →
   sau phiên: `voice-agent latency logs/transcript-*.jsonl`. Offline: `voice-agent eval`, `pytest -q`.
-- Phần cứng/mạng khi đo latency: TODO (CPU, loại kết nối, có dùng tai nghe hay không).
+- Phần cứng khi đo latency: laptop Intel Core i5-12500H, RAM 16 GB, Windows 11, Chrome 158 (WebRTC tới `localhost`). Mạng / tai nghe: TODO.
 
 ## 7. Thay đổi provider: key riêng cho LLM
 

@@ -86,4 +86,13 @@ Quan sát khi thử LLM bằng text (`qwen3.8-flash`, không qua STT/TTS, 12/12/
    ra chủ đề. Sửa: bắt nói nguyên văn một câu cố định, cấm liệt kê dịch vụ (`src/voice_agent/prompts.py`).
    Thử lại 2 câu ngoài phạm vi: cả hai trả đúng câu cố định.
 
-Lỗi khi hỏi bằng giọng nói (STT / prompt / TTS): TODO (điền từ transcript sau phiên đánh giá).
+Quan sát khi hỏi bằng giọng nói (phiên tuning baseline, `logs/transcript-350166cb.jsonl`):
+
+5. **STT — Deepgram `nova-2` nghe sai tiếng Việt.** "hủy phòng" → "Hủy phần", "xe" → "Xì"/"xi", "phòng" →
+   "phèn", "đúng" → "Đóng". Câu trả lời vẫn đúng vì LLM viết lại truy vấn (vd "phí hủy phòng đặt chỗ") và retrieval
+   khớp được, nhưng đây là rủi ro lớn nhất. Đề xuất: thử `STT_MODEL=nova-3` hoặc STT khác cho tiếng Việt.
+6. **VAD — câu bị tách đôi.** "Chỉ hủy xe thôi … giữ lại phòng thì được hoàn bao nhiêu" thành 2 lượt người dùng vì
+   ngập ngừng lâu hơn `VAD_STOP_SECS=0.2`; lượt đó latency cao nhất (8.26s). Đề xuất: so với `VAD_STOP_SECS=0.6`.
+7. **Latency cao (TB 5.94s).** Mỗi lượt gọi LLM 2 lần (gọi tool rồi trả lời). Đề xuất: so `LLM_ENABLE_THINKING=false`.
+
+Lỗi khi hỏi đủ 25 câu bằng giọng nói: TODO (điền từ transcript sau phiên đánh giá).
