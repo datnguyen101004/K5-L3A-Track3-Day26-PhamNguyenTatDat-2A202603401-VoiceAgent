@@ -78,4 +78,12 @@ Trước / sau khi sửa heading `knowledge/faq.md` (cùng bộ câu hỏi, `KB_
    đều rơi vào mục hủy chung. Sửa: thêm "đổi ý", "chưa tới một ngày" vào heading mục rút yêu cầu
    và mục hủy dưới 24 giờ.
 
+Quan sát khi thử LLM bằng text (`qwen3.8-flash`, không qua STT/TTS, 12/12/2026):
+
+4. **Prompt — bịa gợi ý khi từ chối.** Câu "giá vàng hôm nay bao nhiêu": tool trả `found=false`, bot nói
+   đúng câu từ chối nhưng thêm "bạn có thể hỏi về vé máy bay, phòng khách sạn, tour du lịch" — vé máy bay
+   và tour không có trong tài liệu. Nguyên nhân: quy tắc cũ "gợi ý người dùng hỏi chủ đề khác" để LLM tự nghĩ
+   ra chủ đề. Sửa: bắt nói nguyên văn một câu cố định, cấm liệt kê dịch vụ (`src/voice_agent/prompts.py`).
+   Thử lại 2 câu ngoài phạm vi: cả hai trả đúng câu cố định.
+
 Lỗi khi hỏi bằng giọng nói (STT / prompt / TTS): TODO (điền từ transcript sau phiên đánh giá).
