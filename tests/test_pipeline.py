@@ -91,3 +91,14 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+def test_qwen_llm_uses_llm_api_key_and_base_url(base_env):
+    from .test_config import QWEN_DEEPGRAM_CARTESIA
+
+    cfg = load_config({**base_env, **QWEN_DEEPGRAM_CARTESIA})
+    llm = build_llm(cfg, "x")
+    assert "dashscope" in str(llm._client.base_url)
+    assert llm._client.api_key == "sk-dashscope-test-key"
+    assert type(build_stt(cfg)).__name__ == "DeepgramSTTService"
+    assert type(build_tts(cfg)).__name__ == "CartesiaTTSService"

@@ -56,14 +56,14 @@ def build_llm(cfg: AgentConfig, system_instruction: str):
         from pipecat.services.openai.llm import OpenAILLMService
 
         return OpenAILLMService(
-            **_drop_empty(api_key=cfg.api_key("openai"), base_url=cfg.llm_base_url),
+            **_drop_empty(api_key=cfg.llm_key(), base_url=cfg.llm_base_url),
             settings=OpenAILLMService.Settings(**common),
         )
     if cfg.llm_provider == "anthropic":
         from pipecat.services.anthropic.llm import AnthropicLLMService
 
         return AnthropicLLMService(
-            api_key=cfg.api_key("anthropic"),
+            api_key=cfg.llm_key(),
             settings=AnthropicLLMService.Settings(**common),
         )
     raise ValueError(f"LLM provider không hỗ trợ: {cfg.llm_provider}")

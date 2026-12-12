@@ -74,3 +74,44 @@ def test_summary_never_leaks_api_key(base_env):
     rendered = repr(cfg) + str(cfg.summary())
     assert base_env["OPENAI_API_KEY"] not in rendered
     assert mask_secret("sk-replace_me") == "<chưa đặt>"
+
+
+# ---- LLM_API_KEY: key riêng cho LLM (vd Qwen/DashScope), STT Deepgram, TTS Cartesia ----
+QWEN_DEEPGRAM_CARTESIA = {
+    "OPENAI_API_KEY": "",
+    "LLM_API_KEY": "sk-dashscope-test-key",
+    "LLM_BASE_URL": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "LLM_MODEL": "qwen-plus",
+    "STT_PROVIDER": "deepgram",
+    "STT_MODEL": "nova-2",
+    "DEEPGRAM_API_KEY": "dg-test",
+    "TTS_PROVIDER": "cartesia",
+    "TTS_MODEL": "",
+    "TTS_VOICE": "71a7ad14-091c-4e8e-a314-022ece01c121",
+    "CARTESIA_API_KEY": "ck-test",
+}
+
+
+def test_llm_api_key_replaces_openai_key(base_env):
+    cfg = load_config({**base_env, **QWEN_DEEPGRAM_CARTESIA})
+    cfg.validate()  # không cần OPENAI_API_KEY thật
+    assert cfg.llm_key() == "sk-dashscope-test-key"
+    assert [env for env, _, _ in cfg.key_requirements()] == [
+        "LLM_API_KEY",
+        "DEEPGRAM_API_KEY",
+        "CARTESIA_API_KEY",
+    ]
+    rendered = str(cfg.summary())
+    assert "sk-dashscope-test-key" not in rendered and "LLM_API_KEY" in rendered
+
+
+def test_llm_api_key_still_requires_openai_key_for_openai_stt(base_env):
+    env = {**base_env, "LLM_API_KEY": "sk-dashscope-test-key", "OPENAI_API_KEY": ""}
+    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+        load_config(env).validate()
+
+
+def test_without_llm_api_key_llm_uses_provider_key(base_env):
+    cfg = load_config(base_env)
+    assert cfg.llm_key() == base_env["OPENAI_API_KEY"]
+    assert [env for env, _, _ in cfg.key_requirements()] == ["OPENAI_API_KEY"]

@@ -43,29 +43,28 @@ def cmd_check(args: argparse.Namespace) -> int:
     print(f"\n✓ Cấu hình hợp lệ. Knowledge base: {len(kb)} mục.")
     if args.online:
         failed = 0
-        for provider in sorted(cfg.required_providers()):
-            ok, detail = ping_provider(cfg, provider)
+        for env_name, provider, key in cfg.key_requirements():
+            # Key dùng cho LLM thì gọi thử endpoint của LLM (LLM_BASE_URL nếu có).
+            for_llm = env_name == "LLM_API_KEY" or (
+                provider == cfg.llm_provider and not cfg.llm_api_key
+            )
+            base_url = cfg.llm_base_url if for_llm else ""
+            ok, detail = ping_provider(provider, key, base_url)
             failed += not ok
-            print(f"{'✓' if ok else '✗'} {provider}: {detail}")
+            print(f"{'✓' if ok else '✗'} {env_name} ({provider}): {detail}")
         if failed:
             return 1
     print("Chạy: voice-agent run")
     return 0
 
 
-def ping_provider(cfg, provider: str) -> tuple[bool, str]:
+def ping_provider(provider: str, key: str, base_url: str = "") -> tuple[bool, str]:
     """Gọi một API rẻ (liệt kê model) để xác nhận key dùng được. Không tốn token."""
     import httpx
 
-    key = cfg.api_key(provider)
     requests = {
         "openai": (
-            (
-                cfg.llm_base_url.rstrip("/")
-                if cfg.llm_base_url and provider == cfg.llm_provider
-                else "https://api.openai.com/v1"
-            )
-            + "/models",
+            (base_url.rstrip("/") if base_url else "https://api.openai.com/v1") + "/models",
             {"Authorization": f"Bearer {key}"},
         ),
         "anthropic": (

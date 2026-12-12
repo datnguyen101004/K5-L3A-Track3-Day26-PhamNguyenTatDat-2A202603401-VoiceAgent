@@ -71,6 +71,8 @@ class AgentConfig:
     allow_interruptions: bool = True
 
     api_keys: Mapping[str, str] = field(default_factory=dict, repr=False)
+    # Key riêng cho LLM (vd: DashScope/Qwen qua LLM_BASE_URL) để không đè key STT/TTS.
+    llm_api_key: str = field(default="", repr=False)
 
     # ------------------------------------------------------------------ helpers
     def model_for(self, kind: str) -> str:
@@ -84,6 +86,30 @@ class AgentConfig:
 
     def api_key(self, provider: str) -> str:
         return self.api_keys.get(provider, "")
+
+    def llm_key(self) -> str:
+        """Key cho LLM: ``LLM_API_KEY`` nếu có, không thì key của provider LLM."""
+        return self.llm_api_key or self.api_key(self.llm_provider)
+
+    def key_requirements(self) -> list[tuple[str, str, str]]:
+        """Các key thực sự cần: (tên biến .env, provider, giá trị), không trùng tên biến.
+
+        Đặt ``LLM_API_KEY`` thì LLM không cần key của provider nữa, nên có thể dùng key
+        của endpoint tương thích OpenAI (Qwen, Groq...) mà không cần key OpenAI thật.
+        """
+        needed: dict[str, tuple[str, str, str]] = {}
+        if self.llm_api_key:
+            needed["LLM_API_KEY"] = ("LLM_API_KEY", self.llm_provider, self.llm_api_key)
+        for provider in (self.llm_provider, self.stt_provider, self.tts_provider):
+            if provider == self.llm_provider and self.llm_api_key and provider not in {
+                self.stt_provider,
+                self.tts_provider,
+            }:
+                continue
+            env_name = API_KEY_ENV.get(provider)
+            if env_name:
+                needed.setdefault(env_name, (env_name, provider, self.api_key(provider)))
+        return list(needed.values())
 
     def validate(self) -> None:
         """Ném ConfigError nếu cấu hình sai. Gom hết lỗi vào một thông báo."""
@@ -106,10 +132,14 @@ class AgentConfig:
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
 
-        for provider in sorted(self.required_providers()):
-            env_name = API_KEY_ENV.get(provider)
-            if env_name and self.api_key(provider).strip() in PLACEHOLDER_KEYS:
-                errors.append(f"Thiếu {env_name} (provider '{provider}' đang được dùng)")
+        for env_name, provider, key in self.key_requirements():
+            if key.strip() in PLACEHOLDER_KEYS:
+                hint = (
+                    " — hoặc đặt LLM_API_KEY cho LLM_BASE_URL"
+                    if self.llm_base_url and provider == self.llm_provider
+                    else ""
+                )
+                errors.append(f"Thiếu {env_name} (provider '{provider}' đang được dùng){hint}")
 
         if errors:
             raise ConfigError("Cấu hình không hợp lệ:\n  - " + "\n  - ".join(errors))
@@ -127,10 +157,7 @@ class AgentConfig:
             f"voice={self.tts_voice} speed={self.tts_speed}",
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
             "interruptions": str(self.allow_interruptions),
-            **{
-                API_KEY_ENV[p]: mask_secret(self.api_key(p))
-                for p in sorted(self.required_providers())
-            },
+            **{env: mask_secret(key) for env, _, key in sorted(self.key_requirements())},
         }
 
 
@@ -175,6 +202,7 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         vad_confidence=_parse(errors, "VAD_CONFIDENCE", get("VAD_CONFIDENCE", "0.7"), float),
         allow_interruptions=_parse_bool(errors, "ALLOW_INTERRUPTIONS", get("ALLOW_INTERRUPTIONS")),
         api_keys={p: get(name) for p, name in API_KEY_ENV.items()},
+        llm_api_key=get("LLM_API_KEY"),
     )
     if errors:
         raise ConfigError("Cấu hình không hợp lệ:\n  - " + "\n  - ".join(errors))
