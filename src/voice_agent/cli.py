@@ -222,6 +222,7 @@ def cmd_talk(args: argparse.Namespace) -> int:
             print(f"✓ Bot sẵn sàng: {url}")
             if not args.no_browser:
                 webbrowser.open(url)
+            print("  Kịch bản câu nói: docs/kich-ban-noi.md")
             print("  Bấm Connect, cho phép micro rồi nói chuyện (nên đeo tai nghe).")
             print("  Nói xong: bấm Disconnect trên trang, rồi Enter ở đây (hoặc Ctrl+C).")
             with contextlib.suppress(KeyboardInterrupt, EOFError):
