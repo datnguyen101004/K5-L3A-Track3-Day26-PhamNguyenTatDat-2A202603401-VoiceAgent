@@ -56,6 +56,8 @@ class AgentConfig:
     llm_base_url: str = ""
     llm_temperature: float = 0.3
     llm_max_tokens: int = 300
+    # None = để provider quyết định. Qwen3 trên DashScope bật "thinking" mặc định (chậm hơn).
+    llm_enable_thinking: bool | None = None
 
     stt_provider: str = "openai"
     stt_model: str = ""
@@ -151,7 +153,12 @@ class AgentConfig:
             "knowledge": str(self.knowledge_path),
             "llm": f"{self.llm_provider}:{self.model_for('llm') or 'default'}"
             + (f" @ {self.llm_base_url}" if self.llm_base_url else ""),
-            "llm params": f"temperature={self.llm_temperature}, max_tokens={self.llm_max_tokens}",
+            "llm params": f"temperature={self.llm_temperature}, max_tokens={self.llm_max_tokens}"
+            + (
+                f", enable_thinking={self.llm_enable_thinking}"
+                if self.llm_enable_thinking is not None
+                else ""
+            ),
             "stt": f"{self.stt_provider}:{self.model_for('stt') or 'default'}",
             "tts": f"{self.tts_provider}:{self.model_for('tts') or 'default'} "
             f"voice={self.tts_voice} speed={self.tts_speed}",
@@ -203,6 +210,11 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         allow_interruptions=_parse_bool(errors, "ALLOW_INTERRUPTIONS", get("ALLOW_INTERRUPTIONS")),
         api_keys={p: get(name) for p, name in API_KEY_ENV.items()},
         llm_api_key=get("LLM_API_KEY"),
+        llm_enable_thinking=(
+            _parse_bool(errors, "LLM_ENABLE_THINKING", get("LLM_ENABLE_THINKING"))
+            if get("LLM_ENABLE_THINKING")
+            else None
+        ),
     )
     if errors:
         raise ConfigError("Cấu hình không hợp lệ:\n  - " + "\n  - ".join(errors))

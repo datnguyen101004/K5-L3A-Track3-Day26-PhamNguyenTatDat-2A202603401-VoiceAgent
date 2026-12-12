@@ -55,9 +55,13 @@ def build_llm(cfg: AgentConfig, system_instruction: str):
     if cfg.llm_provider == "openai":
         from pipecat.services.openai.llm import OpenAILLMService
 
+        settings = OpenAILLMService.Settings(**common)
+        if cfg.llm_enable_thinking is not None:
+            # Tham số riêng của Qwen/DashScope, gửi qua extra_body của OpenAI SDK.
+            settings.extra = {"extra_body": {"enable_thinking": cfg.llm_enable_thinking}}
         return OpenAILLMService(
             **_drop_empty(api_key=cfg.llm_key(), base_url=cfg.llm_base_url),
-            settings=OpenAILLMService.Settings(**common),
+            settings=settings,
         )
     if cfg.llm_provider == "anthropic":
         from pipecat.services.anthropic.llm import AnthropicLLMService

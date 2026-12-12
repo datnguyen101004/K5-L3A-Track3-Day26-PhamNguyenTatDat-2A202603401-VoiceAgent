@@ -102,3 +102,25 @@ def test_qwen_llm_uses_llm_api_key_and_base_url(base_env):
     assert llm._client.api_key == "sk-dashscope-test-key"
     assert type(build_stt(cfg)).__name__ == "DeepgramSTTService"
     assert type(build_tts(cfg)).__name__ == "CartesiaTTSService"
+
+@pytest.mark.parametrize(("raw", "expected"), [("", None), ("false", False), ("true", True)])
+def test_enable_thinking_goes_to_extra_body(base_env, raw, expected):
+    cfg = load_config({**base_env, "LLM_ENABLE_THINKING": raw})
+    assert cfg.llm_enable_thinking is expected
+    extra = build_llm(cfg, "x")._settings.extra
+    if expected is None:
+        assert "extra_body" not in (extra or {})
+    else:
+        assert extra["extra_body"] == {"enable_thinking": expected}
+
+
+def test_invalid_enable_thinking_is_rejected(base_env):
+    from voice_agent.config import ConfigError
+
+    with pytest.raises(ConfigError, match="LLM_ENABLE_THINKING"):
+        load_config({**base_env, "LLM_ENABLE_THINKING": "maybe"})
+
+
+def test_prompt_forbids_inventing_topics_on_not_found(base_env):
+    prompt = build_system_prompt(load_config(base_env))
+    assert "found=false" in prompt and "Không tự" in prompt

@@ -15,10 +15,16 @@ NOT_FOUND_REPLY = {
     "en": "Sorry, I don't have that information in my documents.",
 }
 
+ASK_AGAIN = {
+    "vi": "Bạn muốn hỏi điều gì khác không?",
+    "en": "Is there anything else you would like to ask?",
+}
+
 
 def build_system_prompt(cfg: AgentConfig) -> str:
     language = LANGUAGE_NAMES.get(cfg.language, cfg.language)
     not_found = NOT_FOUND_REPLY.get(cfg.language, NOT_FOUND_REPLY["en"])
+    ask_again = ASK_AGAIN.get(cfg.language, ASK_AGAIN["en"])
     persona = f"\n{cfg.persona}" if cfg.persona else ""
     return f"""Bạn là {cfg.agent_name}, một voice agent hỏi đáp.{persona}
 
@@ -28,6 +34,7 @@ Quy tắc trả lời:
    bảng hay gạch đầu dòng. Tối đa 3 câu ngắn, trừ khi người dùng yêu cầu giải thích thêm.
 3. Với mọi câu hỏi về kiến thức, PHẢI gọi tool search_knowledge trước khi trả lời và chỉ dùng
    thông tin tool trả về. Không bịa thông tin.
-4. Nếu tool trả về found=false, nói: "{not_found}" rồi gợi ý người dùng hỏi chủ đề khác.
+4. Nếu tool trả về found=false, chỉ nói đúng nguyên văn: "{not_found} {ask_again}"
+   Không tự liệt kê dịch vụ, chủ đề hay gợi ý nào khác, vì đó là thông tin tool chưa trả về.
 5. Câu chào hỏi, cảm ơn, tạm biệt thì trả lời tự nhiên, không cần gọi tool.
 6. Nếu không nghe rõ hoặc câu hỏi mơ hồ, hỏi lại một câu ngắn để làm rõ."""
