@@ -1,20 +1,34 @@
-"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, talk, latency, submission-check}."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import subprocess
 import sys
+import time
+import webbrowser
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .latency import expand_paths, load_latencies, summarize
+from .session import (
+    PRESETS,
+    format_conversation,
+    format_summary,
+    read_rows,
+    record_session,
+    report_by_preset,
+    summarize_session,
+)
 from .tools import search_knowledge
+from .transcript import LOG_DIR
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
+SESSIONS_INDEX = LOG_DIR / "sessions.jsonl"
 
 # Ngưỡng của checklist nộp bài (xem README, mục "Nộp bài").
 MIN_KB_ENTRIES = 15
@@ -146,6 +160,93 @@ def cmd_latency(args: argparse.Namespace) -> int:
     return 0
 
 
+def _wait_for_server(url: str, proc: subprocess.Popen, timeout: float = 90) -> bool:
+    import httpx
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return False
+        try:
+            if httpx.get(url, timeout=2, follow_redirects=True).status_code == 200:
+                return True
+        except httpx.HTTPError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def cmd_talk(args: argparse.Namespace) -> int:
+    """Khởi động bot theo preset, mở trình duyệt, Enter để kết thúc, in hội thoại + latency."""
+    if args.report:
+        report = report_by_preset(SESSIONS_INDEX, LOG_DIR)
+        if not report:
+            print("Chưa có phiên nào. Chạy: voice-agent talk --preset baseline")
+            return 1
+        for preset, summary in report.items():
+            print(f"{preset:<10} {format_summary(summary)}")
+        return 0
+    if args.list or args.preset not in PRESETS:
+        if args.preset not in PRESETS:
+            print(f"✗ Preset không có: {args.preset}")
+        for name, overrides in PRESETS.items():
+            desc = ", ".join(f"{k}={v or '(mặc định)'}" for k, v in overrides.items())
+            print(f"  {name:<10} {desc or 'dùng nguyên .env'}")
+        return 0 if args.list else 1
+
+    from dotenv import load_dotenv
+
+    load_dotenv(PROJECT_ROOT / ".env", override=False)  # biến shell vẫn được ưu tiên
+    overrides = PRESETS[args.preset]
+    # Log bot ghi ra file: ép UTF-8 để dòng tiếng Việt không lỗi encoding trên Windows.
+    env = {**os.environ, **overrides, "PYTHONIOENCODING": "utf-8"}
+    try:
+        load_config(env).validate()
+    except ConfigError as exc:
+        print(f"✗ {exc}")
+        return 1
+
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    before = set(LOG_DIR.glob("transcript-*.jsonl"))
+    bot_log = LOG_DIR / f"bot-{args.preset}-{time.strftime('%Y%m%d-%H%M%S')}.log"
+    url = f"http://localhost:{args.port}/client"
+    cmd = [sys.executable, "-m", "voice_agent.bot", "--host", "localhost", "--port", str(args.port)]
+    print(f"▶ Preset {args.preset}: {overrides or 'dùng nguyên .env'}")
+    print(f"  Log bot (có dòng TTFB): {bot_log}")
+    with bot_log.open("w", encoding="utf-8") as log_fh:
+        proc = subprocess.Popen(cmd, env=env, stdout=log_fh, stderr=subprocess.STDOUT)
+        try:
+            if not _wait_for_server(url, proc):
+                print(f"✗ Bot không khởi động được, xem {bot_log}")
+                return 1
+            print(f"✓ Bot sẵn sàng: {url}")
+            if not args.no_browser:
+                webbrowser.open(url)
+            print("  Bấm Connect, cho phép micro rồi nói chuyện (nên đeo tai nghe).")
+            print("  Nói xong: bấm Disconnect trên trang, rồi Enter ở đây (hoặc Ctrl+C).")
+            with contextlib.suppress(KeyboardInterrupt, EOFError):
+                input()
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    transcripts = sorted(set(LOG_DIR.glob("transcript-*.jsonl")) - before)
+    if not transcripts:
+        print("Không có transcript mới (chưa bấm Connect / chưa nói câu nào).")
+        return 0
+    rows = read_rows(transcripts)
+    print("\n" + format_conversation(rows))
+    print("\n" + format_summary(summarize_session(rows)))
+    record_session(SESSIONS_INDEX, args.preset, overrides, transcripts)
+    names = ", ".join(p.name for p in transcripts)
+    print(f"Đã lưu phiên vào {SESSIONS_INDEX} · transcript: {names}")
+    print("Tổng hợp theo preset: voice-agent talk --report")
+    return 0
+
+
 def has_video_link(text: str) -> bool:
     """Có link file Google Drive không (chỉ kiểm tra dạng link, không kiểm tra quyền xem)."""
     return DRIVE_FILE_LINK.search(text) is not None
@@ -235,6 +336,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    talk = sub.add_parser("talk", help="Nói chuyện với bot theo preset, in hội thoại + latency")
+    talk.add_argument("--preset", default="env", help="xem --list")
+    talk.add_argument("--list", action="store_true", help="Liệt kê preset")
+    talk.add_argument("--report", action="store_true", help="Tổng hợp các phiên đã lưu theo preset")
+    talk.add_argument("--port", type=int, default=7860)
+    talk.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    talk.set_defaults(func=cmd_talk)
 
     lat = sub.add_parser("latency", help="Latency trung bình / p90 từ transcript JSONL")
     lat.add_argument("paths", nargs="+", help="vd: logs/transcript-*.jsonl")
